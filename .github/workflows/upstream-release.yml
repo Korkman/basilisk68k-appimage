@@ -78,7 +78,7 @@ jobs:
           restore-keys: build-cache-
 
       # Pins every input of the build environment to its current value, so the release can be
-      # rebuilt identically. The values go into the release notes and build-inputs.env.
+      # rebuilt identically. build-inputs.env is attached to the release.
       - name: Resolve build inputs
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -89,9 +89,7 @@ jobs:
       - name: Build AppImage
         run: |
           # Lets AppImageUpdate and similar tools update to the latest release here.
-          # Kept in GITHUB_ENV for the release notes' reproduction command.
           export B68K_UPDATE_INFORMATION="gh-releases-zsync|${GITHUB_REPOSITORY%%/*}|${GITHUB_REPOSITORY#*/}|latest|Basilisk68k-x86_64.AppImage.zsync"
-          echo "B68K_UPDATE_INFORMATION=$B68K_UPDATE_INFORMATION" >> "$GITHUB_ENV"
           ./build.sh -i build-inputs.env -r "$TAG"
 
       # Signed SLSA build provenance: states that this workflow, at this commit, built the
@@ -107,10 +105,6 @@ jobs:
         run: |
           gh release delete "$TAG" --cleanup-tag --yes 2>/dev/null || true
           commit=$(git -C "cache/git/github.com_nerdistmonk_basilisk68k.git" rev-parse "$TAG^{commit}")
-          # shellcheck disable=SC2016 # the backticks are Markdown, not command substitution
-          inputs_table=$(while IFS='=' read -r key value; do
-            [ -n "$key" ] && printf '| `%s` | `%s` |\n' "$key" "$value"
-          done < build-inputs.env)
           cat > notes.md <<NOTES
           AppImage of Basilisk68k [$TAG](https://github.com/$UPSTREAM/releases/tag/$TAG) (upstream commit \`${commit:0:10}\`).
           See the upstream release for what changed, and [README.md](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/README.md) for how to use the AppImage.
@@ -122,20 +116,7 @@ jobs:
           gh attestation verify Basilisk68k-x86_64.AppImage -R $GITHUB_REPOSITORY
           \`\`\`
 
-          ### Reproducing this build
-
-          Built from $GITHUB_REPOSITORY@${GITHUB_SHA:0:10} with these inputs (also in \`build-inputs.env\`):
-
-          | Input | Value |
-          |---|---|
-          $inputs_table
-
-          To check this AppImage, build it yourself and compare the SHA-256:
-          \`\`\`
-          git clone https://github.com/$GITHUB_REPOSITORY && cd ${GITHUB_REPOSITORY#*/} && git checkout $GITHUB_SHA
-          curl -fsSLO https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/build-inputs.env
-          B68K_UPDATE_INFORMATION='$B68K_UPDATE_INFORMATION' ./build.sh -i build-inputs.env -r $TAG
-          \`\`\`
+          The build is reproducible: see [Reproducing a release](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/BUILD.md#reproducing-a-release).
           NOTES
           gh release create "$TAG" --target "$GITHUB_SHA" --title "Basilisk68k $TAG" --notes-file notes.md \
             out/Basilisk68k-x86_64.AppImage out/Basilisk68k-x86_64.AppImage.sha256 \

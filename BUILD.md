@@ -52,8 +52,7 @@ ones. With `-i`, every changed value rebuilds the layers that use it.
 A build is reproducible when its inputs are pinned. Building the same basilisk68k version with
 the same commit of this repository and the same inputs then gives a bit-identical AppImage, on
 any machine, with or without caches. Every release is built this way, so anyone can check that
-it was built from the sources it claims. Each release's notes list the inputs and give the
-command.
+it was built from the sources it claims (see Reproducing a release).
 
 Two things make this work:
 
@@ -89,6 +88,37 @@ Other things must match too:
   Otherwise the build uses the current time and prints a warning.
 - **Extra CMake options** change the result, as they should.
 
+### Reproducing a release
+
+Every AppImage records what it was built from. Print it with `--build-info`:
+```
+$ ./Basilisk68k-x86_64.AppImage --build-info
+Basilisk68k:       v3.05
+  commit:          736223a6b7cbaedc290e3db44bdbc3316bb1dbdc
+AppImage recipe:   a5d34af6cf525dda8f65bf6e61ac1bf64aedaf60fbcb1694066d84ec79f43ad1
+Update info:       gh-releases-zsync|Korkman|basilisk68k-appimage|latest|Basilisk68k-x86_64.AppImage.zsync
+Build inputs (see BUILD.md, Reproducing a release):
+  BASE_IMAGE=docker.io/library/ubuntu:22.04@sha256:...
+  ...
+```
+(This is shortened. The file is also in the AppImage, at `usr/share/basilisk68k/build-info.txt`.)
+Each release also has its inputs as `build-inputs.env`. To rebuild a release, check out the
+recipe commit, then build the same tag with the release's inputs and update information:
+```sh
+git clone https://github.com/Korkman/basilisk68k-appimage && cd basilisk68k-appimage
+git checkout <AppImage recipe commit>
+curl -fsSLO https://github.com/Korkman/basilisk68k-appimage/releases/download/<tag>/build-inputs.env
+B68K_UPDATE_INFORMATION='<Update info>' ./build.sh -i build-inputs.env -r <tag>
+sha256sum out/Basilisk68k-x86_64.AppImage
+```
+The checksum matches the one in the release notes and in the release's `.sha256` file. For a
+release, the inputs block of `--build-info` is the same as `build-inputs.env`, so it can be saved
+and passed to `-i` instead.
+
+A build with unpinned inputs records them too: the tag of the base image, an empty
+`UBUNTU_SNAPSHOT` for the live archive, and the checksums of the `continuous` tools it
+downloaded. That shows what was used, but such a build cannot be repeated once those move on.
+
 ## Automatic releases
 
 [.github/workflows/upstream-release.yml](.github/workflows/upstream-release.yml) checks every hour
@@ -96,7 +126,7 @@ whether upstream's latest release (not a draft or prerelease) has a release here
 tag. If not, it pins the build inputs with `scripts/resolve-inputs.sh`, runs
 `./build.sh -i build-inputs.env -r <tag>`, and publishes a release with that tag. The release
 contains the AppImage, its `.sha256` and `.zsync` files, and `build-inputs.env`. Its notes link to
-the upstream release and list the inputs, with the command to reproduce the build.
+the upstream release, give the checksum and point to Reproducing a release.
 
 The AppImage also gets a signed [build provenance attestation](https://docs.github.com/actions/security-for-github-actions/using-artifact-attestations)
 (SLSA provenance, signed keylessly through Sigstore with the workflow's identity). It records which
@@ -125,7 +155,7 @@ It then shows a button on the Actions tab to turn the workflow back on.
 | `scripts/git-cache.sh` | Checks out a ref (or the newest matching tag) through the bare mirror in `cache/git/` |
 | `scripts/resolve-inputs.sh` | Prints the current concrete value of every build input, for `./build.sh -i` |
 | `.github/workflows/upstream-release.yml` | Hourly check for upstream releases; builds and releases the AppImage |
-| `appimage/AppRun` | AppImage entry point: copies `appimage-keycodes` and `appimage-tunconfig`, changes to the AppImage's folder (or `$B68K_WORKDIR`) so relative paths are relative to it, then starts the emulator |
+| `appimage/AppRun` | AppImage entry point: answers `--build-info`, copies `appimage-keycodes` and `appimage-tunconfig`, changes to the AppImage's folder (or `$B68K_WORKDIR`) so relative paths are relative to it, then starts the emulator |
 | `appimage/` | Desktop file, AppStream metadata and icon |
 
 ## Build environments

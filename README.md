@@ -115,8 +115,10 @@ This creates `Basilisk68k-x86_64.AppImage.config`, which the emulator then uses 
 
 ```
 ./Basilisk68k-x86_64.AppImage --help             # the emulator's options
-./Basilisk68k-x86_64.AppImage --appimage-help    # options of the AppImage itself
+./Basilisk68k-x86_64.AppImage --build-info       # versions and commits it was built from
+./Basilisk68k-x86_64.AppImage --appimage-help    # options of the AppImage runtime
 ```
+`--version` is the same as `--build-info`.
 
 ## Questions
 
@@ -132,7 +134,7 @@ Mac OS.
 - A message about `GLIBC` means your distribution is older than the AppImage supports.
 - A message about a missing `.so` library means the AppImage expected your system to provide it.
   Please [report it](https://github.com/Korkman/basilisk68k-appimage/issues), with your
-  distribution and the message.
+  distribution, the message, and the output of `--build-info`.
 
 ### My scanner is not found
 The emulated HP ScanJet scans through SANE with the scanner drivers installed on your system. The

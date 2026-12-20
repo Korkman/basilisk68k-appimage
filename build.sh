@@ -68,7 +68,7 @@ podman build $REBUILD "${BUILD_ARGS[@]}" -t "$IMAGE" -f "$CTX/Containerfile" \
     -v "$HERE/scripts:/recipe-scripts:ro,z" -v "$CACHE:/cache:z" "$CTX"
 
 MOUNTS=(-v "$HERE:/work/recipe:ro,z" -v "$HERE/out:/work/out:z" -v "$CACHE:/work/cache:z")
-ENVS=(-e HOME=/tmp -e "B68K_UPDATE_INFORMATION=${B68K_UPDATE_INFORMATION:-}" -e "B68K_REPO=$REPO" -e "B68K_REF=$REF" -e "CMAKE_EXTRA_ARGS=$*")
+ENVS=(-e HOME=/tmp -e "B68K_DISTRO=$DISTRO" -e "B68K_UPDATE_INFORMATION=${B68K_UPDATE_INFORMATION:-}" -e "B68K_REPO=$REPO" -e "B68K_REF=$REF" -e "CMAKE_EXTRA_ARGS=$*")
 if [ -n "$SRC" ]; then
     MOUNTS+=(-v "$SRC:/work/local-src:ro,z")
     ENVS+=(-e B68K_SRC=/work/local-src)

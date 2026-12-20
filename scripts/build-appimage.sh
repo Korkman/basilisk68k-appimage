@@ -76,6 +76,29 @@ HEADER
 chmod 644 "$DATA/appimage-keycodes"; chmod 755 "$DATA/appimage-tunconfig"
 rm "$DATA/keycodes" "$DATA/tunconfig"
 
+# Build information, printed by the AppImage's --build-info. Everything in it is fixed for a given
+# set of inputs, so it does not affect reproducibility. (The recipe's remote URL is left out: it
+# differs between clones, e.g. ssh and https.)
+src_commit=$(git -C "$SRC" rev-parse HEAD 2>/dev/null || echo "not a git checkout")
+recipe_commit=$(git -C "$RECIPE" rev-parse HEAD 2>/dev/null || echo "not a git checkout")
+if [ -n "$(git -C "$RECIPE" status --porcelain 2>/dev/null)" ]; then recipe_commit="$recipe_commit, with uncommitted changes"; fi
+{
+    echo "Basilisk68k AppImage"
+    echo
+    echo "Basilisk68k:       $VERSION"
+    echo "  source:          ${B68K_SRC:+local tree, }$REPO"
+    echo "  commit:          $src_commit"
+    echo "  commit date:     $(date -u -d "@$SOURCE_DATE_EPOCH" '+%F %T') UTC"
+    echo "AppImage recipe:   $recipe_commit"
+    echo "Build environment: ${B68K_DISTRO:-unknown}, $(cat /etc/basilisk68k-compiler 2>/dev/null || echo "unknown compiler")"
+    echo "CMake options:     ${CMAKE_EXTRA_ARGS:-(none)}"
+    echo "Update info:       ${B68K_UPDATE_INFORMATION:-(none)}"
+    echo
+    echo "Build inputs (see BUILD.md, Reproducing a release):"
+    sed 's/^/  /' /etc/basilisk68k-build-env 2>/dev/null || echo "  unknown"
+} > "$DATA/build-info.txt"
+chmod 644 "$DATA/build-info.txt"
+
 install -Dm644 -t "$APPDIR/usr/share/metainfo" "$RECIPE/appimage/io.github.korkman.basilisk68k_appimage.appdata.xml"
 ICON=/work/basilisk68k.png
 rsvg-convert -w 256 -h 256 -o "$ICON" "$RECIPE/appimage/basilisk68k.svg"

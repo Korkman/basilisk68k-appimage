@@ -71,17 +71,21 @@ ARG RUNTIME_URL=https://github.com/AppImage/type2-runtime/releases/download/cont
 ARG RUNTIME_SHA256=
 ENV APPIMAGE_RUNTIME=/opt/runtime-x86_64
 RUN set -e; mkdir -p /opt; cd /opt; \
-    fetch() { curl -fsSL -o "$2" "$1"; if [ -n "$3" ]; then echo "$3  $2" | sha256sum -c -; fi; }; \
-    fetch "$RUNTIME_URL" "$APPIMAGE_RUNTIME" "$RUNTIME_SHA256"; chmod 644 "$APPIMAGE_RUNTIME"; \
+    fetch() { \
+        curl -fsSL -o "$2" "$1"; if [ -n "$3" ]; then echo "$3  $2" | sha256sum -c -; fi; \
+        echo "${4}_URL=$1" >> /opt/tools.env; echo "${4}_SHA256=$(sha256sum < "$2" | cut -d' ' -f1)" >> /opt/tools.env; \
+    }; \
+    : > /opt/tools.env; \
     for tool in linuxdeploy appimagetool; do \
         case $tool in \
-            linuxdeploy) url=$LINUXDEPLOY_URL sum=$LINUXDEPLOY_SHA256 ;; \
-            appimagetool) url=$APPIMAGETOOL_URL sum=$APPIMAGETOOL_SHA256 ;; \
+            linuxdeploy) url=$LINUXDEPLOY_URL sum=$LINUXDEPLOY_SHA256 key=LINUXDEPLOY ;; \
+            appimagetool) url=$APPIMAGETOOL_URL sum=$APPIMAGETOOL_SHA256 key=APPIMAGETOOL ;; \
         esac; \
-        fetch "$url" $tool.AppImage "$sum"; \
+        fetch "$url" $tool.AppImage "$sum" $key; \
         chmod +x $tool.AppImage; ./$tool.AppImage --appimage-extract >/dev/null; rm $tool.AppImage; \
         mv squashfs-root $tool; chmod -R a+rX $tool; ln -s /opt/$tool/AppRun /usr/local/bin/$tool; \
     done; \
+    fetch "$RUNTIME_URL" "$APPIMAGE_RUNTIME" "$RUNTIME_SHA256" RUNTIME; chmod 644 "$APPIMAGE_RUNTIME"; \
     ln -s /opt/appimagetool/usr/bin/zsyncmake /usr/local/bin/zsyncmake
 
 # basilisk68k's own dependencies beyond SDL3.
@@ -92,3 +96,15 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 ENV PKG_CONFIG_PATH=/usr/local/lib/pkgconfig
 RUN mkdir -p /work && chmod 1777 /work
 WORKDIR /work
+
+# What this image was built from, in the KEY=VALUE form of the build arguments, for the AppImage's
+# build information. Tools are recorded with the checksum of what was downloaded, so unpinned
+# builds are described exactly too.
+ARG BASE_IMAGE
+RUN { \
+        echo "BASE_IMAGE=$BASE_IMAGE"; \
+        echo "UBUNTU_SNAPSHOT=$UBUNTU_SNAPSHOT"; \
+        echo "SDL_VERSION=$(pkg-config --modversion sdl3)"; \
+        cat /opt/tools.env; \
+    } > /etc/basilisk68k-build-env \
+    && echo "$($CXX --version | head -n 1)" > /etc/basilisk68k-compiler
