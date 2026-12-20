@@ -1,6 +1,6 @@
 #!/bin/bash
 # Builds the basilisk68k AppImage inside a podman container.
-# Usage: ./build.sh [-d DISTRO] [-r REF] [-R REPO] [-s SRC_DIR] [-- extra cmake args]
+# Usage: ./build.sh [-d DISTRO] [-r REF] [-R REPO] [-s SRC_DIR] [-i FILE] [-a KEY=VALUE] [-- extra cmake args]
 set -euo pipefail
 
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -9,6 +9,7 @@ REF=HEAD
 REPO=https://github.com/nerdistmonk/basilisk68k
 SRC=
 REBUILD=
+BUILD_ARGS=()
 
 usage() {
     cat <<USAGE
@@ -18,6 +19,9 @@ Usage: $0 [options] [-- extra cmake args]
   -r REF      git branch, tag or commit to build (default: $REF)
   -R REPO     git repository URL (default: $REPO)
   -s DIR      build a local source tree instead of fetching from git
+  -i FILE     container build arguments from FILE, one KEY=VALUE per line (# for comments),
+              as scripts/resolve-inputs.sh prints them, to pin the build environment
+  -a K=V      one container build argument, e.g. -a SDL_VERSION=3.4.22 (after -i overrides it)
   -n          rebuild the container image without the layer cache
               (cache/ keeps git mirrors and ccache; delete it to start over)
   -h          this help
@@ -25,12 +29,24 @@ The AppImage is written to out/.
 USAGE
 }
 
-while getopts "d:r:R:s:nh" opt; do
+add_build_arg() {
+    case $1 in
+        [A-Za-z_]*=*) BUILD_ARGS+=(--build-arg "$1") ;;
+        *) echo "Not a KEY=VALUE build argument: $1" >&2; exit 2 ;;
+    esac
+}
+
+while getopts "d:r:R:s:i:a:nh" opt; do
     case $opt in
         d) DISTRO=$OPTARG ;;
         r) REF=$OPTARG ;;
         R) REPO=$OPTARG ;;
         s) SRC=$(cd "$OPTARG" && pwd) ;;
+        i) while IFS= read -r line || [ -n "$line" ]; do
+               case $line in ''|'#'*) continue ;; esac
+               add_build_arg "$line"
+           done < "$OPTARG" ;;
+        a) add_build_arg "$OPTARG" ;;
         n) REBUILD=--no-cache ;;
         h) usage; exit 0 ;;
         *) usage >&2; exit 2 ;;
@@ -47,7 +63,8 @@ mkdir -p "$HERE/out" "$CACHE"
 
 echo ">> Building container image $IMAGE"
 # The volumes are only seen by RUN steps and do not affect layer caching.
-podman build $REBUILD -t "$IMAGE" -f "$CTX/Containerfile" \
+if [ ${#BUILD_ARGS[@]} -gt 0 ]; then printf '   %s\n' "${BUILD_ARGS[@]}" | grep -v -- --build-arg; fi
+podman build $REBUILD "${BUILD_ARGS[@]}" -t "$IMAGE" -f "$CTX/Containerfile" \
     -v "$HERE/scripts:/recipe-scripts:ro,z" -v "$CACHE:/cache:z" "$CTX"
 
 MOUNTS=(-v "$HERE:/work/recipe:ro,z" -v "$HERE/out:/work/out:z" -v "$CACHE:/work/cache:z")

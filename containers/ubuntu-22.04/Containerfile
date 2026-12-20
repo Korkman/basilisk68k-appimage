@@ -4,15 +4,35 @@
 # Build it through ../../build.sh: it mounts the repository's scripts at /recipe-scripts and its
 # cache/ directory at /cache, where the SDL clone is kept.
 #
+# The ARG defaults take the latest of everything: the ubuntu:22.04 tag, the live Ubuntu archive,
+# the newest SDL 3 release and the "continuous" AppImage tools. Pass concrete values (as
+# ../../scripts/resolve-inputs.sh prints them, through ./build.sh -i) to pin every input, which
+# makes the image, and with it the AppImage, reproducible.
+#
 # Layers go from the least to the most likely to change, so that changing a later one
 # reuses the cached earlier ones (SDL is only rebuilt when its own inputs change).
-FROM docker.io/library/ubuntu:22.04
+ARG BASE_IMAGE=docker.io/library/ubuntu:22.04
+FROM ${BASE_IMAGE}
 
 ARG DEBIAN_FRONTEND=noninteractive
 
+# With UBUNTU_SNAPSHOT (e.g. 20261220T223912Z), packages come from the Ubuntu archive as it was
+# then. The snapshot is served over https, and ca-certificates is not in the base image yet: apt
+# still checks the archive's signatures, so the first install skips only the TLS certificate check.
+ARG UBUNTU_SNAPSHOT=
+RUN set -e; apt_opts=; \
+    if [ -n "$UBUNTU_SNAPSHOT" ]; then \
+        sed -i -E "s#http://(archive|security)\.ubuntu\.com/ubuntu/?#https://snapshot.ubuntu.com/ubuntu/${UBUNTU_SNAPSHOT}/#" /etc/apt/sources.list; \
+        echo 'Acquire::Check-Valid-Until "false";' > /etc/apt/apt.conf.d/50snapshot; \
+        apt_opts="-o Acquire::https::Verify-Peer=false"; \
+    fi; \
+    apt-get $apt_opts update; \
+    apt-get $apt_opts install -y --no-install-recommends ca-certificates; \
+    rm -rf /var/lib/apt/lists/*
+
 # Toolchain and packaging tools.
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        ca-certificates curl git file xz-utils patchelf desktop-file-utils librsvg2-bin \
+        curl git file xz-utils patchelf desktop-file-utils librsvg2-bin \
         build-essential gcc-12 g++-12 cmake ninja-build pkg-config ccache \
     && rm -rf /var/lib/apt/lists/*
 
@@ -30,8 +50,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 # SDL3 from source (not packaged for 22.04), installed to /usr/local.
 ARG SDL_REPO=https://github.com/libsdl-org/SDL
-ARG SDL_VERSION=3.4.22
-RUN /recipe-scripts/git-cache.sh /cache/git "$SDL_REPO" "release-${SDL_VERSION}" /tmp/SDL \
+# Empty for the newest release-3.* tag.
+ARG SDL_VERSION=
+RUN /recipe-scripts/git-cache.sh /cache/git "$SDL_REPO" "${SDL_VERSION:+release-$SDL_VERSION}" /tmp/SDL 'release-3.*' \
     && cmake -S /tmp/SDL -B /tmp/SDL-build -G Ninja \
         -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr/local \
         -DSDL_SHARED=ON -DSDL_STATIC=OFF -DSDL_TESTS=OFF -DSDL_EXAMPLES=OFF \
@@ -39,18 +60,29 @@ RUN /recipe-scripts/git-cache.sh /cache/git "$SDL_REPO" "release-${SDL_VERSION}"
     && cmake --install /tmp/SDL-build \
     && ldconfig && rm -rf /tmp/SDL /tmp/SDL-build
 
-# AppImage tooling (linuxdeploy ships its AppImage output plugin). Extracted instead of
-# run as an AppImage: there is no FUSE in the container. The AppImage runtime is fetched here
-# too, so packaging needs no network (otherwise appimagetool downloads it on every run).
+# AppImage tooling: linuxdeploy gathers the libraries, appimagetool packs the AppDir with the
+# runtime. Extracted instead of run as AppImages: there is no FUSE in the container. The runtime
+# is downloaded here, so packaging needs no network. A *_SHA256 that is given is checked.
 ARG LINUXDEPLOY_URL=https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage
+ARG LINUXDEPLOY_SHA256=
+ARG APPIMAGETOOL_URL=https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+ARG APPIMAGETOOL_SHA256=
 ARG RUNTIME_URL=https://github.com/AppImage/type2-runtime/releases/download/continuous/runtime-x86_64
-ENV LDAI_RUNTIME_FILE=/opt/runtime-x86_64
+ARG RUNTIME_SHA256=
+ENV APPIMAGE_RUNTIME=/opt/runtime-x86_64
 RUN set -e; mkdir -p /opt; cd /opt; \
-    curl -fsSL -o "$LDAI_RUNTIME_FILE" "$RUNTIME_URL"; chmod 644 "$LDAI_RUNTIME_FILE"; \
-    curl -fsSL -o linuxdeploy.AppImage "$LINUXDEPLOY_URL"; chmod +x linuxdeploy.AppImage; \
-    ./linuxdeploy.AppImage --appimage-extract >/dev/null; rm linuxdeploy.AppImage; \
-    mv squashfs-root linuxdeploy; chmod -R a+rX linuxdeploy; \
-    ln -s /opt/linuxdeploy/AppRun /usr/local/bin/linuxdeploy
+    fetch() { curl -fsSL -o "$2" "$1"; if [ -n "$3" ]; then echo "$3  $2" | sha256sum -c -; fi; }; \
+    fetch "$RUNTIME_URL" "$APPIMAGE_RUNTIME" "$RUNTIME_SHA256"; chmod 644 "$APPIMAGE_RUNTIME"; \
+    for tool in linuxdeploy appimagetool; do \
+        case $tool in \
+            linuxdeploy) url=$LINUXDEPLOY_URL sum=$LINUXDEPLOY_SHA256 ;; \
+            appimagetool) url=$APPIMAGETOOL_URL sum=$APPIMAGETOOL_SHA256 ;; \
+        esac; \
+        fetch "$url" $tool.AppImage "$sum"; \
+        chmod +x $tool.AppImage; ./$tool.AppImage --appimage-extract >/dev/null; rm $tool.AppImage; \
+        mv squashfs-root $tool; chmod -R a+rX $tool; ln -s /opt/$tool/AppRun /usr/local/bin/$tool; \
+    done; \
+    ln -s /opt/appimagetool/usr/bin/zsyncmake /usr/local/bin/zsyncmake
 
 # basilisk68k's own dependencies beyond SDL3.
 RUN apt-get update && apt-get install -y --no-install-recommends \

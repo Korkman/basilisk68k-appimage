@@ -27,6 +27,17 @@ VERSION=$(git -C "$SRC" describe --tags --always 2>/dev/null || echo unknown)
 case "$VERSION" in unknown) ;; *[!0-9a-f]*) ;; *) VERSION="g$VERSION" ;; esac
 echo ">> Version: $VERSION"
 
+# Reproducible builds: every timestamp that ends up in the AppImage (__DATE__ in the code, file
+# times in the squashfs) is the source commit's time, unless SOURCE_DATE_EPOCH is given.
+if [ -z "${SOURCE_DATE_EPOCH:-}" ]; then
+    if SOURCE_DATE_EPOCH=$(git -C "$SRC" log -1 --format=%ct 2>/dev/null); then :; else
+        SOURCE_DATE_EPOCH=$(date +%s)
+        echo "WARNING: source is not a git checkout, so the build is not reproducible" >&2
+    fi
+fi
+export SOURCE_DATE_EPOCH
+echo ">> SOURCE_DATE_EPOCH: $SOURCE_DATE_EPOCH ($(date -u -d "@$SOURCE_DATE_EPOCH" '+%F %T') UTC)"
+
 export CCACHE_DIR="$CACHE/ccache" CCACHE_BASEDIR=/work CCACHE_MAXSIZE=${CCACHE_MAXSIZE:-2G}
 ccache --zero-stats >/dev/null
 
@@ -75,21 +86,30 @@ export ARCH=x86_64
 # libsane is bundled so the AppImage starts everywhere. It loads scanner backends from the
 # Debian/Ubuntu path /usr/lib/x86_64-linux-gnu/sane, so scanning works on hosts that use it.
 # libsane needs libusb, which linuxdeploy's excludelist leaves out, but minimal systems lack it.
-export LDAI_OUTPUT="$OUT/$OUTNAME"
-# e.g. B68K_UPDATE_INFORMATION="gh-releases-zsync|owner|repo|latest|Basilisk68k-x86_64.AppImage.zsync"
-# With update information, appimagetool also writes a .zsync file into its working directory.
-unset UPDATE_INFORMATION
-rm -f "$OUT/$OUTNAME.zsync" "/work/$OUTNAME.zsync"
-if [ -n "${B68K_UPDATE_INFORMATION:-}" ]; then export LDAI_UPDATE_INFORMATION="$B68K_UPDATE_INFORMATION"; fi
 linuxdeploy --appdir "$APPDIR" \
     --executable "$APPDIR/usr/bin/basilisk68k" \
     --custom-apprun "$RECIPE/appimage/AppRun" \
     --desktop-file "$RECIPE/appimage/io.github.korkman.basilisk68k_appimage.desktop" \
     --icon-file "$ICON" \
-    --library "$(ldconfig -p | awk '/libusb-1.0.so.0 .*x86-64/ {print $NF; exit}')" \
-    --output appimage
+    --library "$(ldconfig -p | awk '/libusb-1.0.so.0 .*x86-64/ {print $NF; exit}')"
+
+echo ">> Packing AppImage"
+# File times are the last thing that differs between two builds of the same source.
+find "$APPDIR" -exec touch -h -d "@$SOURCE_DATE_EPOCH" {} +
+# e.g. B68K_UPDATE_INFORMATION="gh-releases-zsync|owner|repo|latest|Basilisk68k-x86_64.AppImage.zsync"
+UPDATE_ARGS=()
+if [ -n "${B68K_UPDATE_INFORMATION:-}" ]; then UPDATE_ARGS=(-u "$B68K_UPDATE_INFORMATION"); fi
+rm -f "$OUT/$OUTNAME" "$OUT/$OUTNAME.zsync"
+# mksquashfs takes the filesystem time from SOURCE_DATE_EPOCH too. With update information,
+# appimagetool also writes a .zsync file into its working directory, /work.
+appimagetool --runtime-file "$APPIMAGE_RUNTIME" "${UPDATE_ARGS[@]}" "$APPDIR" "$OUT/$OUTNAME"
 
 chmod 755 "$OUT/$OUTNAME"
-if [ -f "/work/$OUTNAME.zsync" ]; then mv "/work/$OUTNAME.zsync" "$OUT/"; fi
+touch -d "@$SOURCE_DATE_EPOCH" "$OUT/$OUTNAME"
+if [ ${#UPDATE_ARGS[@]} -gt 0 ]; then
+    # Made again after the touch: the .zsync file records the AppImage's modification time.
+    rm -f "/work/$OUTNAME.zsync"
+    ( cd "$OUT" && zsyncmake -u "$OUTNAME" -o "$OUTNAME.zsync" "$OUTNAME" >/dev/null )
+fi
 ( cd "$OUT" && sha256sum "$OUTNAME" > "$OUTNAME.sha256" )
 echo ">> Done: out/$OUTNAME"

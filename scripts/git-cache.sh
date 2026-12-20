@@ -1,9 +1,10 @@
 #!/bin/bash
 # Checks out REF of REPO into DEST through a bare mirror kept in CACHE_DIR.
 # The mirror holds every branch and tag and is updated on each call; without network the cached
-# copy is used. Usage: git-cache.sh CACHE_DIR REPO REF DEST
+# copy is used. Usage: git-cache.sh CACHE_DIR REPO REF DEST [TAG_GLOB]
+# With an empty REF, the newest tag matching TAG_GLOB (by version order) is checked out.
 set -euo pipefail
-CACHE=$1 REPO=$2 REF=$3 DEST=$4
+CACHE=$1 REPO=$2 REF=$3 DEST=$4 TAG_GLOB=${5:-}
 
 name=$(printf '%s' "$REPO" | sed -E 's#^[a-z+]+://##; s#\.git$##; s#[^A-Za-z0-9._-]+#_#g')
 MIRROR="$CACHE/$name.git"
@@ -24,6 +25,12 @@ if git -C "$MIRROR" fetch -q --prune origin; then
     if [ -n "$head" ]; then git -C "$MIRROR" symbolic-ref HEAD "$head"; fi
 else
     echo "WARNING: cannot fetch $REPO, using the cached copy" >&2
+fi
+
+if [ -z "$REF" ]; then
+    REF=$(git -C "$MIRROR" tag -l "$TAG_GLOB" --sort=-version:refname | head -n 1)
+    [ -n "$REF" ] || { echo "No tag in $REPO matches '$TAG_GLOB'" >&2; exit 1; }
+    echo ">> Newest tag matching '$TAG_GLOB': $REF"
 fi
 
 if ! commit=$(git -C "$MIRROR" rev-parse -q --verify "$REF^{commit}"); then
