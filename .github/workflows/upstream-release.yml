@@ -1,0 +1,91 @@
+# Builds and releases an AppImage whenever basilisk68k upstream publishes a new release.
+# Checks hourly. The release here gets the same tag as the upstream release it was built from.
+name: Upstream release
+
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Upstream release tag to build (empty for the latest release)
+        required: false
+        default: ""
+      replace:
+        description: Replace the release here if it already exists
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+# One run at a time, so a scheduled check cannot start a second build of the same release.
+concurrency:
+  group: upstream-release
+  cancel-in-progress: false
+
+env:
+  UPSTREAM: nerdistmonk/basilisk68k
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.check.outputs.tag }}
+      build: ${{ steps.check.outputs.build }}
+    steps:
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_TAG: ${{ inputs.tag }}
+          REPLACE: ${{ inputs.replace }}
+        run: |
+          if [ -n "$INPUT_TAG" ]; then
+            tag=$INPUT_TAG
+            gh release view "$tag" -R "$UPSTREAM" --json tagName >/dev/null
+          else
+            # The latest release: not a draft, not a prerelease.
+            tag=$(gh release view -R "$UPSTREAM" --json tagName --jq .tagName)
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if gh release view "$tag" -R "$GITHUB_REPOSITORY" --json tagName >/dev/null 2>&1 && [ "$REPLACE" != "true" ]; then
+            echo "Upstream $tag is already released here."
+            echo "build=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "Upstream $tag needs an AppImage."
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  build:
+    needs: check
+    if: needs.check.outputs.build == 'true'
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ needs.check.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+
+      # Git mirrors and ccache. A new entry is saved after each build; the newest one is restored.
+      - uses: actions/cache@v6
+        with:
+          path: cache
+          key: build-cache-${{ github.run_id }}
+          restore-keys: build-cache-
+
+      - name: Build AppImage
+        run: ./build.sh -r "$TAG"
+
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete "$TAG" --cleanup-tag --yes 2>/dev/null || true
+          commit=$(git -C "cache/git/github.com_nerdistmonk_basilisk68k.git" rev-parse "$TAG^{commit}")
+          cat > notes.md <<NOTES
+          AppImage of Basilisk68k [$TAG](https://github.com/$UPSTREAM/releases/tag/$TAG) (upstream commit \`${commit:0:10}\`).
+          See the upstream release for what changed, and [README.md](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/README.md) for how to use the AppImage.
+
+          Built from $GITHUB_REPOSITORY@${GITHUB_SHA:0:10}. SHA-256: \`$(cut -d' ' -f1 out/Basilisk68k-x86_64.AppImage.sha256)\`
+          NOTES
+          gh release create "$TAG" --target "$GITHUB_SHA" --title "Basilisk68k $TAG" --notes-file notes.md \
+            out/Basilisk68k-x86_64.AppImage out/Basilisk68k-x86_64.AppImage.sha256

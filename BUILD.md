@@ -42,6 +42,23 @@ Cached layers that download something keep what they downloaded: SDL at the pinn
 and the `continuous` linuxdeploy and AppImage runtime from when the layer was built.
 `./build.sh -n` fetches them again.
 
+## Automatic releases
+
+[.github/workflows/upstream-release.yml](.github/workflows/upstream-release.yml) checks every hour
+whether upstream's latest release (not a draft or prerelease) has a release here with the same
+tag. If not, it runs `./build.sh -r <tag>` and publishes the AppImage and its `.sha256` file
+as a release with that tag, linking to the upstream release. The `cache/` directory is kept
+between runs with `actions/cache`. The container image is built from scratch each time.
+
+To run it by hand, use **Run workflow** on the Actions tab. **tag** builds a given upstream
+release instead of the latest, and **replace** rebuilds a release that already exists here,
+for example after a fix to the build. Only the latest upstream release is checked, so if
+upstream publishes two releases within the hour, the older one is skipped. Build it by hand if
+it is needed.
+
+GitHub turns off scheduled workflows in a public repository after 60 days without activity in it.
+It then shows a button on the Actions tab to turn the workflow back on.
+
 ## Layout
 
 | Path | Purpose |
@@ -50,6 +67,7 @@ and the `continuous` linuxdeploy and AppImage runtime from when the layer was bu
 | `containers/<distro>/Containerfile` | One build environment per directory, chosen with `-d <distro>` |
 | `scripts/build-appimage.sh` | Container side: fetch, configure, build, install to an AppDir, run linuxdeploy |
 | `scripts/git-cache.sh` | Checks out a ref through the bare mirror in `cache/git/` |
+| `.github/workflows/upstream-release.yml` | Hourly check for upstream releases; builds and releases the AppImage |
 | `appimage/AppRun` | AppImage entry point: copies `appimage-keycodes` and `appimage-tunconfig`, changes to the AppImage's folder (or `$MACEMU_WORKDIR`) so relative paths are relative to it, then starts the emulator |
 | `appimage/` | Desktop file, AppStream metadata and icon |
 

@@ -14,8 +14,10 @@ runs on most Linux desktops, with nothing to install.
 
 ## Getting started
 
-1. Download `Basilisk68k-x86_64.AppImage` from the
-   [releases page](https://github.com/Korkman/basilisk68k-appimage/releases).
+1. Download the latest
+   [Basilisk68k-x86_64.AppImage](https://github.com/Korkman/basilisk68k-appimage/releases/latest/download/Basilisk68k-x86_64.AppImage).
+   Every upstream release gets an AppImage here within about an hour, with the same version
+   number; older ones are on the [releases page](https://github.com/Korkman/basilisk68k-appimage/releases).
 2. Make it executable, either in your file manager (Properties → Permissions) or in a terminal:
    ```
    chmod +x Basilisk68k-x86_64.AppImage
