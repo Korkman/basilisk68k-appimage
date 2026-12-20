@@ -96,7 +96,13 @@ whether upstream's latest release (not a draft or prerelease) has a release here
 tag. If not, it pins the build inputs with `scripts/resolve-inputs.sh`, runs
 `./build.sh -i build-inputs.env -r <tag>`, and publishes a release with that tag. The release
 contains the AppImage, its `.sha256` and `.zsync` files, and `build-inputs.env`. Its notes link to
-the upstream release and list the inputs, with the command to reproduce the build. The AppImage
+the upstream release and list the inputs, with the command to reproduce the build.
+
+The AppImage also gets a signed [build provenance attestation](https://docs.github.com/actions/security-for-github-actions/using-artifact-attestations)
+(SLSA provenance, signed keylessly through Sigstore with the workflow's identity). It records which
+workflow, commit and run built the file, and `gh attestation verify Basilisk68k-x86_64.AppImage
+-R <owner>/<repo>` checks it. The attestation sits beside the AppImage, not inside it, so
+signing doesn't affect reproducibility. The AppImage
 carries update information pointing to the latest release here. The `cache/` directory is kept
 between runs with `actions/cache`. The container image is built from scratch each time.
 

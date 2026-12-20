@@ -30,6 +30,16 @@ explains every setting. The
 [upstream readme](https://github.com/nerdistmonk/basilisk68k/blob/master/readme.md) covers
 networking, printing, serial ports, CD-ROMs, floppies, gamepads and multiple monitors.
 
+### Checking the download (optional)
+
+Each release lists the AppImage's SHA-256 checksum, and has a signed attestation which shows the
+AppImage was built by this project's release workflow on GitHub, from the source code in this
+repository. With the [GitHub CLI](https://cli.github.com/), check it with:
+```
+gh attestation verify Basilisk68k-x86_64.AppImage -R Korkman/basilisk68k-appimage
+```
+The builds are also reproducible: the release notes explain how to build the same file yourself.
+
 ## Adding it to your application menu
 
 The AppImage does not add itself to the menu. Any of these will do it:

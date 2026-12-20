@@ -17,7 +17,7 @@ on:
         default: false
 
 permissions:
-  contents: write
+  contents: read
 
 # One run at a time, so a scheduled check cannot start a second build of the same release.
 concurrency:
@@ -60,6 +60,11 @@ jobs:
     needs: check
     if: needs.check.outputs.build == 'true'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write         # create the release
+      id-token: write         # sign the attestation (Sigstore, keyless)
+      attestations: write     # store the attestation
+      artifact-metadata: write
     env:
       TAG: ${{ needs.check.outputs.tag }}
     steps:
@@ -89,6 +94,13 @@ jobs:
           echo "B68K_UPDATE_INFORMATION=$B68K_UPDATE_INFORMATION" >> "$GITHUB_ENV"
           ./build.sh -i build-inputs.env -r "$TAG"
 
+      # Signed SLSA build provenance: states that this workflow, at this commit, built the
+      # AppImage. Verify with: gh attestation verify Basilisk68k-x86_64.AppImage -R <this repo>
+      - name: Attest build provenance
+        uses: actions/attest@v4
+        with:
+          subject-path: out/Basilisk68k-x86_64.AppImage
+
       - name: Release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -104,6 +116,11 @@ jobs:
           See the upstream release for what changed, and [README.md](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/README.md) for how to use the AppImage.
 
           SHA-256: \`$(cut -d' ' -f1 out/Basilisk68k-x86_64.AppImage.sha256)\`
+
+          The AppImage has a signed [build provenance attestation](https://github.com/$GITHUB_REPOSITORY/attestations), which shows it was built by this repository's release workflow. To verify it, use the [GitHub CLI](https://cli.github.com/):
+          \`\`\`
+          gh attestation verify Basilisk68k-x86_64.AppImage -R $GITHUB_REPOSITORY
+          \`\`\`
 
           ### Reproducing this build
 
