@@ -17,7 +17,10 @@ The result is written to `out/Basilisk68k-x86_64.AppImage`, along with a `.sha25
 build replaces the previous one. The build log shows the version built (from `git describe`).
 
 To embed AppImage update information, set `B68K_UPDATE_INFORMATION`, for example
-`B68K_UPDATE_INFORMATION='gh-releases-zsync|owner|repo|latest|Basilisk68k-*x86_64.AppImage.zsync' ./build.sh`.
+`B68K_UPDATE_INFORMATION='gh-releases-zsync|owner|repo|latest|Basilisk68k-x86_64.AppImage.zsync' ./build.sh`.
+The build then also writes `out/Basilisk68k-x86_64.AppImage.zsync`, which must be published next
+to the AppImage. Local builds leave it out by default, so they don't offer updates to the
+official releases. The release workflow sets it to this repository's latest release.
 
 ## Caching
 
@@ -46,8 +49,9 @@ and the `continuous` linuxdeploy and AppImage runtime from when the layer was bu
 
 [.github/workflows/upstream-release.yml](.github/workflows/upstream-release.yml) checks every hour
 whether upstream's latest release (not a draft or prerelease) has a release here with the same
-tag. If not, it runs `./build.sh -r <tag>` and publishes the AppImage and its `.sha256` file
-as a release with that tag, linking to the upstream release. The `cache/` directory is kept
+tag. If not, it runs `./build.sh -r <tag>` and publishes the AppImage, its `.sha256` file and
+its `.zsync` file as a release with that tag, linking to the upstream release. The AppImage
+carries update information pointing to the latest release here. The `cache/` directory is kept
 between runs with `actions/cache`. The container image is built from scratch each time.
 
 To run it by hand, use **Run workflow** on the Actions tab. **tag** builds a given upstream
@@ -68,7 +72,7 @@ It then shows a button on the Actions tab to turn the workflow back on.
 | `scripts/build-appimage.sh` | Container side: fetch, configure, build, install to an AppDir, run linuxdeploy |
 | `scripts/git-cache.sh` | Checks out a ref through the bare mirror in `cache/git/` |
 | `.github/workflows/upstream-release.yml` | Hourly check for upstream releases; builds and releases the AppImage |
-| `appimage/AppRun` | AppImage entry point: copies `appimage-keycodes` and `appimage-tunconfig`, changes to the AppImage's folder (or `$MACEMU_WORKDIR`) so relative paths are relative to it, then starts the emulator |
+| `appimage/AppRun` | AppImage entry point: copies `appimage-keycodes` and `appimage-tunconfig`, changes to the AppImage's folder (or `$B68K_WORKDIR`) so relative paths are relative to it, then starts the emulator |
 | `appimage/` | Desktop file, AppStream metadata and icon |
 
 ## Build environments

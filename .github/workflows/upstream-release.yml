@@ -73,7 +73,10 @@ jobs:
           restore-keys: build-cache-
 
       - name: Build AppImage
-        run: ./build.sh -r "$TAG"
+        run: |
+          # Lets AppImageUpdate and similar tools update to the latest release here.
+          export B68K_UPDATE_INFORMATION="gh-releases-zsync|${GITHUB_REPOSITORY%%/*}|${GITHUB_REPOSITORY#*/}|latest|Basilisk68k-x86_64.AppImage.zsync"
+          ./build.sh -r "$TAG"
 
       - name: Release
         env:
@@ -88,4 +91,5 @@ jobs:
           Built from $GITHUB_REPOSITORY@${GITHUB_SHA:0:10}. SHA-256: \`$(cut -d' ' -f1 out/Basilisk68k-x86_64.AppImage.sha256)\`
           NOTES
           gh release create "$TAG" --target "$GITHUB_SHA" --title "Basilisk68k $TAG" --notes-file notes.md \
-            out/Basilisk68k-x86_64.AppImage out/Basilisk68k-x86_64.AppImage.sha256
+            out/Basilisk68k-x86_64.AppImage out/Basilisk68k-x86_64.AppImage.sha256 \
+            out/Basilisk68k-x86_64.AppImage.zsync

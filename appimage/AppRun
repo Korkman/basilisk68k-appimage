@@ -1,7 +1,7 @@
 #!/bin/sh
 # AppImage entry point for basilisk68k.
 #
-# Starts the emulator in the AppImage's directory (or $MACEMU_WORKDIR), so relative paths are
+# Starts the emulator in the AppImage's directory (or $B68K_WORKDIR), so relative paths are
 # relative to the AppImage.
 #
 # The emulator looks for its keycodes file and tunconfig script in a directory compiled into it,
@@ -35,10 +35,10 @@ fi
 
 # Start in the AppImage's directory, so relative paths in the settings (and a ROM file named
 # "ROM", used when no ROM is set) are relative to the AppImage however it is started. APPIMAGE is
-# set by the AppImage runtime. MACEMU_WORKDIR overrides the directory; MACEMU_WORKDIR=. keeps the
+# set by the AppImage runtime. B68K_WORKDIR overrides the directory; B68K_WORKDIR=. keeps the
 # directory the AppImage was started from.
-if [ -n "${MACEMU_WORKDIR:-}" ]; then
-    cd "$MACEMU_WORKDIR" || { echo "Basilisk68k AppImage: cannot change to MACEMU_WORKDIR $MACEMU_WORKDIR" >&2; exit 1; }
+if [ -n "${B68K_WORKDIR:-}" ]; then
+    cd "$B68K_WORKDIR" || { echo "Basilisk68k AppImage: cannot change to B68K_WORKDIR $B68K_WORKDIR" >&2; exit 1; }
 elif [ -n "${APPIMAGE:-}" ]; then
     cd "$(dirname "$APPIMAGE")" || echo "Basilisk68k AppImage: cannot change to the AppImage's directory" >&2
 fi

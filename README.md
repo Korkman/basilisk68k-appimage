@@ -49,6 +49,8 @@ The AppImage does not add itself to the menu. Any of these will do it:
   ```
 
 To update, replace the AppImage file with the new one. Your settings stay where they are.
+Gear Lever, AppImageLauncher and [AppImageUpdate](https://github.com/AppImageCommunity/AppImageUpdate)
+can also update it in place, downloading only the parts that changed.
 
 ## Settings
 
@@ -81,11 +83,11 @@ Paths on the command line are relative to the AppImage's folder too, not to your
 run from somewhere else, `--config prefs` means `prefs` next to the AppImage. Give full paths
 there, for example `--config "$PWD/prefs"`.
 
-To use another folder, set `MACEMU_WORKDIR`. `MACEMU_WORKDIR=.` keeps the folder the AppImage was
+To use another folder, set `B68K_WORKDIR`. `B68K_WORKDIR=.` keeps the folder the AppImage was
 started from, so relative paths work as in other programs:
 ```
-MACEMU_WORKDIR=~/Macs ./Basilisk68k-x86_64.AppImage
-MACEMU_WORKDIR=. ./Basilisk68k-x86_64.AppImage --config prefs
+B68K_WORKDIR=~/Macs ./Basilisk68k-x86_64.AppImage
+B68K_WORKDIR=. ./Basilisk68k-x86_64.AppImage --config prefs
 ```
 
 ### Portable mode

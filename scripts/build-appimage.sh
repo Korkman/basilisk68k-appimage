@@ -76,8 +76,10 @@ export ARCH=x86_64
 # Debian/Ubuntu path /usr/lib/x86_64-linux-gnu/sane, so scanning works on hosts that use it.
 # libsane needs libusb, which linuxdeploy's excludelist leaves out, but minimal systems lack it.
 export LDAI_OUTPUT="$OUT/$OUTNAME"
-# e.g. B68K_UPDATE_INFORMATION="gh-releases-zsync|owner|repo|latest|Basilisk68k-*x86_64.AppImage.zsync"
+# e.g. B68K_UPDATE_INFORMATION="gh-releases-zsync|owner|repo|latest|Basilisk68k-x86_64.AppImage.zsync"
+# With update information, appimagetool also writes a .zsync file into its working directory.
 unset UPDATE_INFORMATION
+rm -f "$OUT/$OUTNAME.zsync" "/work/$OUTNAME.zsync"
 if [ -n "${B68K_UPDATE_INFORMATION:-}" ]; then export LDAI_UPDATE_INFORMATION="$B68K_UPDATE_INFORMATION"; fi
 linuxdeploy --appdir "$APPDIR" \
     --executable "$APPDIR/usr/bin/basilisk68k" \
@@ -88,5 +90,6 @@ linuxdeploy --appdir "$APPDIR" \
     --output appimage
 
 chmod 755 "$OUT/$OUTNAME"
+if [ -f "/work/$OUTNAME.zsync" ]; then mv "/work/$OUTNAME.zsync" "$OUT/"; fi
 ( cd "$OUT" && sha256sum "$OUTNAME" > "$OUTNAME.sha256" )
 echo ">> Done: out/$OUTNAME"
