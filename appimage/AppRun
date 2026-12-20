@@ -1,0 +1,46 @@
+#!/bin/sh
+# AppImage entry point for basilisk68k.
+#
+# Starts the emulator in the AppImage's directory (or $MACEMU_WORKDIR), so relative paths are
+# relative to the AppImage.
+#
+# The emulator looks for its keycodes file and tunconfig script in a directory compiled into it,
+# which is not inside the AppImage. So copy them into its settings directory as appimage-keycodes
+# and appimage-tunconfig, where the settings can point to them. A copy that is identical or not
+# writable is left alone.
+
+HERE=${APPDIR:-$(dirname "$(readlink -f "$0")")}
+DATA="$HERE/usr/share/basilisk68k"
+# The emulator's own settings directory. The AppImage's portable home and portable config modes
+# set HOME and XDG_CONFIG_HOME, so it follows them.
+CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/basilisk68k"
+
+# copy_bundled SOURCE TARGET MODE
+copy_bundled() {
+    if [ -e "$2" ]; then
+        if command -v cmp >/dev/null 2>&1 && cmp -s "$1" "$2"; then return; fi
+        [ -w "$2" ] || return
+        cat "$1" > "$2" || echo "Basilisk68k AppImage: cannot update $2" >&2    # keeps its mode
+    else
+        cp "$1" "$2" && chmod "$3" "$2" || echo "Basilisk68k AppImage: cannot create $2" >&2
+    fi
+}
+
+if mkdir -p "$CONFIG_DIR"; then
+    copy_bundled "$DATA/appimage-keycodes" "$CONFIG_DIR/appimage-keycodes" 644
+    copy_bundled "$DATA/appimage-tunconfig" "$CONFIG_DIR/appimage-tunconfig" 755
+else
+    echo "Basilisk68k AppImage: cannot create $CONFIG_DIR" >&2
+fi
+
+# Start in the AppImage's directory, so relative paths in the settings (and a ROM file named
+# "ROM", used when no ROM is set) are relative to the AppImage however it is started. APPIMAGE is
+# set by the AppImage runtime. MACEMU_WORKDIR overrides the directory; MACEMU_WORKDIR=. keeps the
+# directory the AppImage was started from.
+if [ -n "${MACEMU_WORKDIR:-}" ]; then
+    cd "$MACEMU_WORKDIR" || { echo "Basilisk68k AppImage: cannot change to MACEMU_WORKDIR $MACEMU_WORKDIR" >&2; exit 1; }
+elif [ -n "${APPIMAGE:-}" ]; then
+    cd "$(dirname "$APPIMAGE")" || echo "Basilisk68k AppImage: cannot change to the AppImage's directory" >&2
+fi
+
+exec "$HERE/usr/bin/basilisk68k" "$@"

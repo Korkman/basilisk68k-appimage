@@ -1,0 +1,62 @@
+# Build environment for the basilisk68k AppImage, based on Ubuntu 22.04.
+# The resulting AppImage runs on distributions with glibc >= 2.35.
+#
+# Build it through ../../build.sh: it mounts the repository's scripts at /recipe-scripts and its
+# cache/ directory at /cache, where the SDL clone is kept.
+#
+# Layers go from the least to the most likely to change, so that changing a later one
+# reuses the cached earlier ones (SDL is only rebuilt when its own inputs change).
+FROM docker.io/library/ubuntu:22.04
+
+ARG DEBIAN_FRONTEND=noninteractive
+
+# Toolchain and packaging tools.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        ca-certificates curl git file xz-utils patchelf desktop-file-utils librsvg2-bin \
+        build-essential gcc-12 g++-12 cmake ninja-build pkg-config ccache \
+    && rm -rf /var/lib/apt/lists/*
+
+ENV CC=gcc-12 CXX=g++-12
+
+# Headers SDL3 needs to enable its backends (SDL dlopen()s these libraries from the host at runtime).
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev \
+        libxi-dev libxss-dev libxtst-dev libxkbcommon-dev libdrm-dev libgbm-dev \
+        libgl-dev libegl-dev libgles-dev libvulkan-dev \
+        libwayland-dev wayland-protocols libdecor-0-dev \
+        libasound2-dev libpulse-dev libpipewire-0.3-dev libjack-jackd2-dev \
+        libudev-dev libdbus-1-dev libibus-1.0-dev libusb-1.0-0-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+# SDL3 from source (not packaged for 22.04), installed to /usr/local.
+ARG SDL_REPO=https://github.com/libsdl-org/SDL
+ARG SDL_VERSION=3.4.22
+RUN /recipe-scripts/git-cache.sh /cache/git "$SDL_REPO" "release-${SDL_VERSION}" /tmp/SDL \
+    && cmake -S /tmp/SDL -B /tmp/SDL-build -G Ninja \
+        -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr/local \
+        -DSDL_SHARED=ON -DSDL_STATIC=OFF -DSDL_TESTS=OFF -DSDL_EXAMPLES=OFF \
+    && cmake --build /tmp/SDL-build \
+    && cmake --install /tmp/SDL-build \
+    && ldconfig && rm -rf /tmp/SDL /tmp/SDL-build
+
+# AppImage tooling (linuxdeploy ships its AppImage output plugin). Extracted instead of
+# run as an AppImage: there is no FUSE in the container. The AppImage runtime is fetched here
+# too, so packaging needs no network (otherwise appimagetool downloads it on every run).
+ARG LINUXDEPLOY_URL=https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage
+ARG RUNTIME_URL=https://github.com/AppImage/type2-runtime/releases/download/continuous/runtime-x86_64
+ENV LDAI_RUNTIME_FILE=/opt/runtime-x86_64
+RUN set -e; mkdir -p /opt; cd /opt; \
+    curl -fsSL -o "$LDAI_RUNTIME_FILE" "$RUNTIME_URL"; chmod 644 "$LDAI_RUNTIME_FILE"; \
+    curl -fsSL -o linuxdeploy.AppImage "$LINUXDEPLOY_URL"; chmod +x linuxdeploy.AppImage; \
+    ./linuxdeploy.AppImage --appimage-extract >/dev/null; rm linuxdeploy.AppImage; \
+    mv squashfs-root linuxdeploy; chmod -R a+rX linuxdeploy; \
+    ln -s /opt/linuxdeploy/AppRun /usr/local/bin/linuxdeploy
+
+# basilisk68k's own dependencies beyond SDL3.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        libglib2.0-dev libsane-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+ENV PKG_CONFIG_PATH=/usr/local/lib/pkgconfig
+RUN mkdir -p /work && chmod 1777 /work
+WORKDIR /work

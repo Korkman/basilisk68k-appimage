@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Basilisk68k
+GenericName=68k Macintosh Emulator
+Comment=Emulator of 68k-era Mac OS
+Exec=basilisk68k
+Icon=basilisk68k
+Terminal=false
+Categories=System;Emulator;
+Keywords=mac;macintosh;68k;emulator;basilisk;

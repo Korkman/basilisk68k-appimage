@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.korkman.basilisk68k_appimage</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-2.0-only</project_license>
+  <name>Basilisk68k</name>
+  <summary>Emulator of 68k-era Mac OS</summary>
+  <description>
+    <p>Basilisk68k is a modernized Basilisk II for 64-bit Linux, emulating the Macintosh IIci and
+    Quadra 650 with SDL3 graphics and sound, slirp networking, multi-monitor output, gamepad
+    mapping, printing and scanning.</p>
+  </description>
+  <launchable type="desktop-id">io.github.korkman.basilisk68k_appimage.desktop</launchable>
+  <url type="homepage">https://github.com/nerdistmonk/basilisk68k</url>
+  <url type="vcs-browser">https://github.com/Korkman/basilisk68k-appimage</url>
+  <url type="bugtracker">https://github.com/Korkman/basilisk68k-appimage/issues</url>
+  <categories>
+    <category>System</category>
+    <category>Emulator</category>
+  </categories>
+</component>
