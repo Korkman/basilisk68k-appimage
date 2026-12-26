@@ -139,7 +139,7 @@ between runs with `actions/cache`. The container image is built from scratch eac
 To run it by hand, use **Run workflow** on the Actions tab. **tag** builds a given upstream
 release instead of the latest, and **replace** rebuilds a release that already exists here,
 for example after a fix to the build. Only the latest upstream release is checked, so if
-upstream publishes two releases within the hour, the older one is skipped. Build it by hand if
+upstream publishes two releases between two daily checks, the older one is skipped. Build it by hand if
 it is needed.
 
 GitHub turns off scheduled workflows in a public repository after 60 days without activity in it.
