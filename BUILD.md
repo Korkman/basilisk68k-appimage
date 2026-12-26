@@ -121,7 +121,7 @@ downloaded. That shows what was used, but such a build cannot be repeated once t
 
 ## Automatic releases
 
-[.github/workflows/upstream-release.yml](.github/workflows/upstream-release.yml) checks every hour
+[.github/workflows/upstream-release.yml](.github/workflows/upstream-release.yml) checks every day
 whether upstream's latest release (not a draft or prerelease) has a release here with the same
 tag. If not, it pins the build inputs with `scripts/resolve-inputs.sh`, runs
 `./build.sh -i build-inputs.env -r <tag>`, and publishes a release with that tag. The release
@@ -154,7 +154,7 @@ It then shows a button on the Actions tab to turn the workflow back on.
 | `scripts/build-appimage.sh` | Container side: fetch, configure, build, install to an AppDir, run linuxdeploy |
 | `scripts/git-cache.sh` | Checks out a ref (or the newest matching tag) through the bare mirror in `cache/git/` |
 | `scripts/resolve-inputs.sh` | Prints the current concrete value of every build input, for `./build.sh -i` |
-| `.github/workflows/upstream-release.yml` | Hourly check for upstream releases; builds and releases the AppImage |
+| `.github/workflows/upstream-release.yml` | Daily check for upstream releases; builds and releases the AppImage |
 | `appimage/AppRun` | AppImage entry point: answers `--build-info`, copies `appimage-keycodes` and `appimage-tunconfig`, changes to the AppImage's folder (or `$B68K_WORKDIR`) so relative paths are relative to it, then starts the emulator |
 | `appimage/` | Desktop file, AppStream metadata and icon |
 

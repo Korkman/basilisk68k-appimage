@@ -1,10 +1,10 @@
 # Builds and releases an AppImage whenever basilisk68k upstream publishes a new release.
-# Checks hourly. The release here gets the same tag as the upstream release it was built from.
+# Checks daily. The release here gets the same tag as the upstream release it was built from.
 name: Upstream release
 
 on:
   schedule:
-    - cron: "17 * * * *"
+    - cron: "17 6 * * *"
   workflow_dispatch:
     inputs:
       tag:
