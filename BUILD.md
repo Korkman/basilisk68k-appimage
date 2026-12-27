@@ -142,6 +142,12 @@ for example after a fix to the build. Only the latest upstream release is checke
 upstream publishes two releases between two daily checks, the older one is skipped. Build it by hand if
 it is needed.
 
+[.github/workflows/build-bot.yml](.github/workflows/build-bot.yml) runs the same check when
+Korkman or nerdistmonk (the author of basilisk68k) comments `Hey build bot, please build!` on an
+issue. It reacts with a rocket and replies with the result. Comments from anyone else are ignored.
+It only builds the latest upstream release, and only if it is missing here. To replace an existing
+release, for example after a fix to the build, write `Hey build bot, please rebuild!`.
+
 GitHub turns off scheduled workflows in a public repository after 60 days without activity in it.
 It then shows a button on the Actions tab to turn the workflow back on.
 

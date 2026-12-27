@@ -1,0 +1,60 @@
+# Runs the release workflow when Korkman or the author of basilisk68k asks in an issue comment.
+# "rebuild" also replaces an existing release.
+name: Build bot
+
+on:
+  issue_comment:
+    types: [created]
+
+permissions: {}
+
+jobs:
+  acknowledge:
+    if: >-
+      !github.event.issue.pull_request &&
+      contains(fromJSON('["Korkman", "nerdistmonk"]'), github.event.comment.user.login) &&
+      (contains(github.event.comment.body, 'Hey build bot, please build!') ||
+      contains(github.event.comment.body, 'Hey build bot, please rebuild!'))
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          COMMENT_ID: ${{ github.event.comment.id }}
+        run: gh api "repos/$GITHUB_REPOSITORY/issues/comments/$COMMENT_ID/reactions" -f content=rocket --silent
+
+  release:
+    needs: acknowledge
+    uses: ./.github/workflows/upstream-release.yml
+    with:
+      replace: ${{ contains(github.event.comment.body, 'Hey build bot, please rebuild!') }}
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+      artifact-metadata: write
+
+  reply:
+    needs: [acknowledge, release]
+    if: always() && needs.acknowledge.result != 'skipped'
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ github.event.issue.number }}
+          RESULT: ${{ needs.release.result }}
+          TAG: ${{ needs.release.outputs.tag }}
+          BUILD: ${{ needs.release.outputs.build }}
+        run: |
+          repo="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          if [ "$RESULT" != "success" ]; then
+            body="The build did not finish ❌ See the [log]($repo/actions/runs/$GITHUB_RUN_ID)."
+          elif [ "$BUILD" = "true" ]; then
+            body="Build succeeded ✅ Download [Basilisk68k $TAG]($repo/releases/tag/$TAG)."
+          else
+            body="Nothing to build: the latest upstream release is $TAG, and [its AppImage]($repo/releases/tag/$TAG) is already here."
+          fi
+          gh issue comment "$ISSUE" -R "$GITHUB_REPOSITORY" --body "$body"

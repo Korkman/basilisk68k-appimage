@@ -1,5 +1,5 @@
 # Builds and releases an AppImage whenever basilisk68k upstream publishes a new release.
-# Checks daily. The release here gets the same tag as the upstream release it was built from.
+# Checks daily, or on request (build-bot.yml). The release here gets the same tag as upstream's.
 name: Upstream release
 
 on:
@@ -15,6 +15,20 @@ on:
         description: Replace the release here if it already exists
         type: boolean
         default: false
+  # For build-bot.yml, which only builds the latest release.
+  workflow_call:
+    inputs:
+      replace:
+        description: Replace the release here if it already exists
+        type: boolean
+        default: false
+    outputs:
+      tag:
+        description: Upstream release tag which was checked
+        value: ${{ jobs.check.outputs.tag }}
+      build:
+        description: Whether an AppImage was needed (true or false)
+        value: ${{ jobs.check.outputs.build }}
 
 permissions:
   contents: read
